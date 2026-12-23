@@ -71,6 +71,13 @@ textarea{min-height:84px;resize:vertical}
 .dlg button{min-height:48px;border-radius:12px;font:600 16px Outfit,sans-serif;border:1px solid var(--line);background:none;color:var(--ink);cursor:pointer}
 .dlg .del{background:var(--loss);color:#fff;border:0}
 [hidden]{display:none!important}
+.improw{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.improw button{font:600 16px Outfit,sans-serif;min-height:48px;padding:0 16px;border:0;border-radius:10px;background:var(--ink);color:var(--bg);cursor:pointer}
+.cg{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;text-align:start;padding:10px;margin-top:8px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font:15px Outfit,sans-serif;cursor:pointer;min-height:56px}
+.cg .badge{width:36px;height:36px;font-size:15px}
+.cg small{color:var(--mute);display:block}
+.cg em{font-style:normal;font-size:13px;color:var(--win);font-weight:600}
+#meta{margin:10px 0 0;font-size:15px;color:var(--ink)}
 .per{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:14px}
 .per button,.ex button{font:600 15px Outfit,sans-serif;min-height:44px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;cursor:pointer}
 .per button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
@@ -109,6 +116,12 @@ textarea{min-height:84px;resize:vertical}
 <main>
 <p class="status" id="status">Chargement…</p>
 <form id="form" novalidate>
+<section id="imp">
+<h2>Importer depuis chess.com</h2>
+<div class="improw"><input id="pseudo" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Ton pseudo chess.com" aria-label="Pseudo chess.com"><button type="button" id="fetchG">Mes parties</button></div>
+<p class="hint" id="impMsg">Choisis une partie récente pour remplir la fiche automatiquement.</p>
+<div id="cgames"></div>
+</section>
 <section>
 <h2 id="formTitle">Résultat</h2>
 <div class="seg" id="result">
@@ -116,6 +129,7 @@ textarea{min-height:84px;resize:vertical}
 <button type="button" class="draw" data-v="draw">Nulle</button>
 <button type="button" class="loss" data-v="loss">Défaite</button>
 </div>
+<p class="hint" id="meta" hidden></p>
 <div class="row">
 <div><label class="f" for="date">Date</label><input type="date" id="date"></div>
 <div><label class="f" for="color">Couleur</label><select id="color"><option value="">—</option><option value="white">Blancs</option><option value="black">Noirs</option></select></div>
@@ -169,10 +183,10 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
 let db=null,col=null,games=[],editing=null,st=blank(),delId=null;
 const LS="carnet-parties-v1";
-function blank(){return{result:"",feel:0,date:today(),color:"",comment:"",link:"",moments:[]}}
+function blank(){return{result:"",feel:0,date:today(),color:"",comment:"",link:"",moments:[],opp:"",oppElo:"",myElo:"",tc:"",opening:""}}
 function toast(t){const e=$("toast");e.textContent=t;e.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display="none",2200)}
 function press(box,v){for(const b of box.querySelectorAll("button"))b.setAttribute("aria-pressed",String(b.dataset.v==v))}
-function fill(){press($("result"),st.result);press($("feel"),st.feel);$("date").value=st.date;$("color").value=st.color;$("comment").value=st.comment;$("link").value=st.link;drawMoments();$("formTitle").textContent=editing?"Résultat (modification)":"Résultat";$("save").textContent=editing?"Enregistrer les modifications":"Enregistrer la partie"}
+function fill(){press($("result"),st.result);press($("feel"),st.feel);$("date").value=st.date;$("color").value=st.color;$("comment").value=st.comment;$("link").value=st.link;drawMoments();drawMeta();$("formTitle").textContent=editing?"Résultat (modification)":"Résultat";$("save").textContent=editing?"Enregistrer les modifications":"Enregistrer la partie"}
 function drawMoments(){
 $("moments").innerHTML=st.moments.map((m,i)=>`<div class="moment" data-i="${i}">
 <div class="mhead"><input inputmode="numeric" placeholder="Coup n°" value="${esc(m.move)}" data-k="move" aria-label="Numéro du coup"><span>Moment ${i+1}</span><button type="button" class="x" data-del="${i}" aria-label="Retirer ce moment">×</button></div>
@@ -187,6 +201,34 @@ $("addM").addEventListener("click",()=>{st.moments.push({move:"",tags:[],note:""
 $("result").addEventListener("click",e=>{const v=e.target.dataset.v;if(!v)return;st.result=v;press($("result"),v);draft()});
 $("feel").addEventListener("click",e=>{const v=e.target.dataset.v;if(!v)return;st.feel=+v;press($("feel"),v);draft()});
 for(const k of["date","color","comment","link"])$(k).addEventListener("input",e=>{st[k]=e.target.value;draft()});
+const TC={bullet:"Bullet",blitz:"Blitz",rapid:"Rapide",daily:"Partie par jour"};
+const DRAW=["agreed","repetition","stalemate","insufficient","50move","timevsinsufficient"];
+function metaText(g){const a=[];if(g.opp)a.push("contre "+g.opp+(g.oppElo?" ("+g.oppElo+")":""));if(g.tc)a.push(TC[g.tc]||g.tc);if(g.myElo)a.push("ton Elo "+g.myElo);if(g.opening)a.push(g.opening);return a.join(" · ")}
+function drawMeta(){const t=metaText(st);$("meta").textContent=t;$("meta").hidden=!t}
+let cg=[];
+try{$("pseudo").value=localStorage.getItem(LS+"-pseudo")||""}catch(e){}
+function ymd(ts){const d=new Date(ts*1000);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+function conv(g,u){const me=g.white?.username?.toLowerCase()==u?"white":"black",M=g[me]||{},O=g[me=="white"?"black":"white"]||{};
+const res=M.result=="win"?"win":DRAW.includes(M.result)?"draw":"loss";
+let op="";const m=/openings\/([^?#]+)/.exec(g.eco||"");if(m){try{op=decodeURIComponent(m[1])}catch(e){op=m[1]}op=op.replace(/-/g," ").replace(/\s+\d+\..*$/,"")}
+return{result:res,color:me,date:ymd(g.end_time||0),link:/^https:\/\//.test(g.url||"")?g.url:"",opp:String(O.username||""),oppElo:O.rating?String(O.rating):"",myElo:M.rating?String(M.rating):"",tc:String(g.time_class||""),opening:op,end:g.end_time||0}}
+$("fetchG").addEventListener("click",async()=>{const u=$("pseudo").value.trim().toLowerCase();if(!/^[a-z0-9_-]{2,30}$/.test(u)){toast("Entre ton pseudo chess.com");$("pseudo").focus();return}
+try{localStorage.setItem(LS+"-pseudo",u)}catch(e){}
+const b=$("fetchG");b.disabled=true;$("impMsg").textContent="Récupération de tes parties…";$("cgames").innerHTML="";
+try{const a=await fetch("https://api.chess.com/pub/player/"+u+"/games/archives");if(a.status==404)throw new Error("Pseudo introuvable sur chess.com");if(!a.ok)throw new Error("chess.com ne répond pas ("+a.status+")");
+const urls=((await a.json()).archives||[]).slice(-2).reverse();let all=[];
+for(const x of urls){const r=await fetch(x);if(r.ok)all=all.concat((await r.json()).games||[]);if(all.length>=15)break}
+cg=all.filter(g=>g.rules=="chess"||!g.rules).map(g=>conv(g,u)).sort((a,b)=>b.end-a.end).slice(0,15);
+drawCG()}catch(e){$("impMsg").textContent=e.message&&!/fetch|network|Load failed/i.test(e.message)?e.message:"Impossible de joindre chess.com. Vérifie ta connexion et réessaie."}
+b.disabled=false});
+function drawCG(){if(!cg.length){$("impMsg").textContent="Aucune partie trouvée ces deux derniers mois.";return}
+const done=new Set(games.map(g=>(g.link||"").split("?")[0]));
+$("impMsg").textContent="Tes "+cg.length+" dernières parties. Touche-en une pour remplir la fiche.";
+$("cgames").innerHTML=cg.map((g,i)=>{const r=RES[g.result];const seen=done.has(g.link.split("?")[0]);
+return`<button type="button" class="cg" data-i="${i}"><span class="badge" style="background:${r[2]}">${r[1]}</span><span><b>${esc(r[0])} contre ${esc(g.opp)}${g.oppElo?" ("+esc(g.oppElo)+")":""}</b><small>${esc(fmtDate(g.date))} · ${esc(TC[g.tc]||g.tc)} · ${g.color=="white"?"Blancs":"Noirs"}</small></span>${seen?"<em>Déjà notée</em>":""}</button>`}).join("")}
+$("cgames").addEventListener("click",e=>{const b=e.target.closest(".cg");if(!b)return;const g=cg[+b.dataset.i];if(!g)return;
+const{end,...f}=g;Object.assign(st,f);press($("result"),st.result);$("date").value=st.date;$("color").value=st.color;$("link").value=st.link;drawMeta();draft();
+$("cgames").innerHTML="";$("impMsg").textContent="Fiche remplie avec ta partie contre "+g.opp+". Ajoute ton ressenti et tes moments clés.";$("result").scrollIntoView({block:"start",behavior:"smooth"})});
 function draft(){if(editing)return;try{localStorage.setItem(LS+"-draft",JSON.stringify(st))}catch(e){}}
 let view="new";
 function tab(v){if(v===true)v="list";if(v===false)v="new";view=v;$("tNew").setAttribute("aria-selected",String(v=="new"));$("tList").setAttribute("aria-selected",String(v=="list"));$("tStats").setAttribute("aria-selected",String(v=="stats"));$("form").hidden=v!="new";$("bar").hidden=v!="new";$("list").hidden=v!="list";$("stats").hidden=v!="stats";if(v=="list")drawList();if(v=="stats")drawStats();scrollTo(0,0)}
@@ -221,8 +263,8 @@ if(S.errs.length){L.push("","Erreurs les plus fréquentes :");for(const[k,l,v]of
 L.push("","Moments clés :");for(const x of g)for(const m of x.moments||[])L.push(`- ${x.date}${m.move?" coup "+m.move:""} [${(m.tags||[]).map(t=>TL[t]||t).join(", ")}] ${m.note||""}${x.link?" "+x.link:""}`);
 return L.join("\n")}
 function csvCell(v){v=String(v??"");return /[;"\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}
-function csv(){const H=["Date","Résultat","Couleur","Ressenti","Impression","Lien","Coup","Catégories","Note du moment"];const rows=[H];
-for(const x of picked().reverse()){const base=[x.date,(RES[x.result]||[""])[0],x.color=="white"?"Blancs":x.color=="black"?"Noirs":"",x.feel||"",x.comment,x.link];const ms=(x.moments||[]).length?x.moments:[{}];
+function csv(){const H=["Date","Résultat","Couleur","Cadence","Adversaire","Elo adversaire","Mon Elo","Ouverture","Ressenti","Impression","Lien","Coup","Catégories","Note du moment"];const rows=[H];
+for(const x of picked().reverse()){const base=[x.date,(RES[x.result]||[""])[0],x.color=="white"?"Blancs":x.color=="black"?"Noirs":"",TC[x.tc]||x.tc||"",x.opp||"",x.oppElo||"",x.myElo||"",x.opening||"",x.feel||"",x.comment,x.link];const ms=(x.moments||[]).length?x.moments:[{}];
 for(const m of ms)rows.push([...base,m.move||"",(m.tags||[]).map(t=>TL[t]||t).join(", "),m.note||""])}
 return"\ufeff"+rows.map(r=>r.map(csvCell).join(";")).join("\r\n")}
 async function give(name,data,type){const f=new File([data],name,{type});
@@ -246,7 +288,7 @@ if(!games.length){$("list").innerHTML='<p class="empty">Aucune partie pour l\'in
 $("list").innerHTML=sorted().map(g=>{const r=RES[g.result]||["?","?","var(--mute)"];const tags=[...new Set((g.moments||[]).flatMap(m=>m.tags||[]))];
 const link=/^https:\/\//.test(g.link||"")?`<a href="${esc(g.link)}" target="_blank" rel="noopener">Voir</a>`:"";
 return`<div class="game"><div class="badge" style="background:${r[2]}" aria-label="${r[0]}">${r[1]}</div>
-<div><b>${esc(r[0])}${g.color?" avec les "+(g.color=="white"?"Blancs":"Noirs"):""}</b><small>${esc(fmtDate(g.date))}${g.feel?" · ressenti "+g.feel+"/5":""} · ${(g.moments||[]).length} moment(s) clé(s)</small>
+<div><b>${esc(r[0])}${g.opp?" contre "+esc(g.opp):g.color?" avec les "+(g.color=="white"?"Blancs":"Noirs"):""}</b>${metaText({...g,opp:""})?`<small>${esc(metaText({...g,opp:""}))}</small>`:""}<small>${esc(fmtDate(g.date))}${g.feel?" · ressenti "+g.feel+"/5":""} · ${(g.moments||[]).length} moment(s) clé(s)</small>
 ${g.comment?`<small>${esc(g.comment.slice(0,110))}${g.comment.length>110?"…":""}</small>`:""}
 <div class="tags">${tags.map(t=>`<i>${esc(TL[t]||t)}</i>`).join("")}</div></div>
 <div class="acts">${link}<button data-edit="${esc(g.id)}">Modifier</button><button data-rm="${esc(g.id)}" aria-label="Supprimer">Suppr.</button></div></div>`}).join("");
@@ -266,7 +308,7 @@ const rec={...st,moments:st.moments.filter(m=>m.move||m.note||(m.tags||[]).lengt
 $("save").disabled=true;
 try{
 games=games.filter(g=>g.id!=id);games.push({...rec,id});local();
-toast(editing?"Modifications enregistrées":"Partie enregistrée");
+toast(editing?"Modifications enregistrées":"Partie enregistrée");$("impMsg").textContent="Choisis une partie récente pour remplir la fiche automatiquement.";
 editing=null;st=blank();try{localStorage.removeItem(LS+"-draft")}catch(e){}fill();$("count").textContent="("+games.length+")";tab(true)}
 catch(e){toast("Échec de l'enregistrement, réessaie")}
 $("save").disabled=false});
