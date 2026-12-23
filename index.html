@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Carnet de parties</title>
+<meta name="theme-color" content="#2b2420">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Carnet">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4efe4,#16181d);--card:light-dark(#fffdf8,#21242b);--ink:light-dark(#1d1f24,#ece7dc);--mute:light-dark(#6b6558,#9a958b);--line:light-dark(#ddd4c2,#33363f);--dark:#2b2420;--sq:#e9dcc0;--sq2:#9c7a56;--acc:#e5533b;--win:#2f7d5b;--draw:#8a7f6a;--loss:#c0392b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Outfit,system-ui,sans-serif;overflow-x:clip}
+header{background:var(--dark);color:#f4efe4;padding:calc(20px + env(safe-area-inset-top)) 16px 0;position:relative;overflow:hidden}
+header .board{position:absolute;right:-20px;top:-10px;width:150px;height:150px;opacity:.5;background:conic-gradient(var(--sq2) 25%,var(--sq) 0 50%,var(--sq2) 0 75%,var(--sq) 0) 0 0/37.5px 37.5px;transform:rotate(12deg);border-radius:8px}
+header h1{margin:0 0 4px;font-size:34px;line-height:1.05;position:relative}
+header p{margin:0 0 16px;color:#cfc4ae;position:relative;max-width:22em}
+nav{display:flex;gap:4px;position:relative}
+nav button{flex:1;background:none;border:0;color:#cfc4ae;font:600 16px Outfit,sans-serif;padding:12px;border-radius:10px 10px 0 0;min-height:48px;cursor:pointer}
+nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
+main{max-width:640px;margin:0 auto;padding:16px 16px 120px}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+h2{font-size:17px;margin:0 0 10px}
+label.f{display:block;font-weight:600;margin:0 0 6px}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.seg button,.stars button,.chips button{font:600 16px Outfit,sans-serif;border:2px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;min-height:52px;cursor:pointer}
+.seg button[aria-pressed=true]{color:#fff;border-color:transparent}
+.seg .win[aria-pressed=true]{background:var(--win)}.seg .draw[aria-pressed=true]{background:var(--draw)}.seg .loss[aria-pressed=true]{background:var(--loss)}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:12px}
+.stars{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.stars button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.hint{color:var(--mute);font-size:14px;margin:6px 0 0}
+input,textarea,select{width:100%;font:16px Outfit,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px;min-height:48px}
+textarea{min-height:84px;resize:vertical}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.moment{border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px;background:var(--bg)}
+.mhead{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.mhead input{width:6.5em;flex:none}
+.mhead span{flex:1;color:var(--mute);font-size:14px}
+.x{background:none;border:0;color:var(--mute);font-size:24px;width:44px;height:44px;cursor:pointer;border-radius:10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.chips button{min-height:40px;padding:0 12px;font-size:14px;border-width:1px;border-radius:20px}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chips button.good[aria-pressed=true]{background:var(--win);border-color:var(--win);color:#fff}
+.add{width:100%;min-height:48px;border:2px dashed var(--line);background:none;color:var(--ink);font:600 16px Outfit,sans-serif;border-radius:12px;cursor:pointer}
+.bar{position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 30%);display:flex;justify-content:center}
+.save{width:100%;max-width:608px;min-height:56px;border:0;border-radius:14px;background:var(--acc);color:#fff;font:700 18px Outfit,sans-serif;cursor:pointer;box-shadow:0 6px 20px #0003}
+.save:disabled{opacity:.6}
+.toast{position:fixed;left:50%;top:16px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:24px;font-weight:600;z-index:9;display:none}
+.status{font-size:14px;color:var(--mute);text-align:center;margin:0 0 12px}
+.game{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--card);margin-bottom:10px}
+.badge{width:44px;height:44px;border-radius:10px;display:grid;place-items:center;color:#fff;font-weight:700;font-size:18px}
+.game b{display:block}
+.game small{color:var(--mute);display:block}
+.tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.tags i{font-style:normal;font-size:13px;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:1px 8px}
+.acts{display:flex;flex-direction:column;gap:4px}
+.acts button,.acts a{font:600 14px Outfit,sans-serif;min-height:40px;min-width:44px;padding:0 10px;border:1px solid var(--line);background:none;color:var(--ink);border-radius:10px;cursor:pointer;display:grid;place-items:center;text-decoration:none}
+.empty{text-align:center;color:var(--mute);padding:40px 16px}
+.dlg{position:fixed;inset:0;background:#0008;display:none;place-items:center;padding:16px;z-index:8}
+.dlg div{background:var(--card);border-radius:16px;padding:20px;max-width:360px;width:100%}
+.dlg p{margin:0 0 16px}
+.dlg .btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.dlg button{min-height:48px;border-radius:12px;font:600 16px Outfit,sans-serif;border:1px solid var(--line);background:none;color:var(--ink);cursor:pointer}
+.dlg .del{background:var(--loss);color:#fff;border:0}
+[hidden]{display:none!important}
+.per{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:14px}
+.per button,.ex button{font:600 15px Outfit,sans-serif;min-height:44px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;cursor:pointer}
+.per button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.ex{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.ex button:first-child{background:var(--acc);color:#fff;border-color:var(--acc)}
+.lead{background:var(--dark);color:#f4efe4;border:0}
+.lead small{color:#cfc4ae;display:block;font-size:14px}
+.lead strong{display:block;font-size:30px;line-height:1.1;margin:4px 0}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:14px}
+.kpis div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;text-align:center}
+.kpis b{display:block;font-size:26px;line-height:1.1}
+.kpis span{font-size:13px;color:var(--mute)}
+.wdl{display:flex;height:14px;border-radius:7px;overflow:hidden;margin:10px 0 6px;background:var(--line)}
+.wdl i{display:block}
+.brow{display:grid;grid-template-columns:8.5em minmax(0,1fr) 2em;gap:8px;align-items:center;margin:8px 0;font-size:15px}
+.brow .tr{background:var(--bg);border-radius:6px;height:22px;overflow:hidden}
+.brow .tr i{display:block;height:100%;background:var(--sq2);border-radius:6px}
+.brow.top .tr i{background:var(--acc)}
+.brow b{text-align:end}
+.note{border-left:3px solid var(--acc);padding:2px 0 2px 10px;margin:8px 0;font-size:15px}
+.note small{color:var(--mute);display:block}
+@media(prefers-reduced-motion:no-preference){.seg button,.stars button,.chips button{transition:background .15s}}
+</style>
+</head>
+<body>
+<header>
+<div class="board" aria-hidden="true"></div>
+<h1>Carnet de parties</h1>
+<p>Note tes impressions juste après la partie, tant que c'est frais.</p>
+<nav role="tablist">
+<button id="tNew" role="tab" aria-selected="true">Nouvelle partie</button>
+<button id="tList" role="tab" aria-selected="false">Parties <span id="count"></span></button>
+<button id="tStats" role="tab" aria-selected="false">Bilan</button>
+</nav>
+</header>
+<main>
+<p class="status" id="status">Chargement…</p>
+<form id="form" novalidate>
+<section>
+<h2 id="formTitle">Résultat</h2>
+<div class="seg" id="result">
+<button type="button" class="win" data-v="win">Gain</button>
+<button type="button" class="draw" data-v="draw">Nulle</button>
+<button type="button" class="loss" data-v="loss">Défaite</button>
+</div>
+<div class="row">
+<div><label class="f" for="date">Date</label><input type="date" id="date"></div>
+<div><label class="f" for="color">Couleur</label><select id="color"><option value="">—</option><option value="white">Blancs</option><option value="black">Noirs</option></select></div>
+</div>
+</section>
+<section>
+<h2>Ressenti</h2>
+<div class="stars" id="feel">
+<button type="button" data-v="1" aria-label="1 sur 5">1</button><button type="button" data-v="2" aria-label="2 sur 5">2</button><button type="button" data-v="3" aria-label="3 sur 5">3</button><button type="button" data-v="4" aria-label="4 sur 5">4</button><button type="button" data-v="5" aria-label="5 sur 5">5</button>
+</div>
+<p class="hint">1 : partie très mal jouée · 5 : je suis content de mon jeu</p>
+<label class="f" for="comment" style="margin-top:12px">Impression générale</label>
+<textarea id="comment" placeholder="Ex. : bien sorti de l'ouverture, puis j'ai paniqué au temps…"></textarea>
+</section>
+<section>
+<h2>Moments clés</h2>
+<div id="moments"></div>
+<button type="button" class="add" id="addM">+ Ajouter un moment clé</button>
+</section>
+<section>
+<h2>Lien vers la partie</h2>
+<input type="url" id="link" inputmode="url" placeholder="https://www.chess.com/game/live/…">
+<p class="hint" id="linkHint">Copie le lien depuis chess.com (Partager › Copier le lien).</p>
+</section>
+</form>
+<div id="list" hidden></div>
+<div id="stats" hidden>
+<div class="per" id="per"><button data-p="all" aria-pressed="true">Tout</button><button data-p="30">30 jours</button><button data-p="10">10 dernières</button></div>
+<div id="sbody"></div>
+<section><h2>Exporter pour ton coach</h2>
+<p class="hint" style="margin:0 0 12px">Le CSV contient une ligne par moment clé, et s'ouvre dans Excel ou Google Sheets. Le résumé se colle dans un message.</p>
+<div class="ex"><button id="csv" type="button">Exporter le CSV</button><button id="copy" type="button">Copier le résumé</button></div>
+</section>
+<section><h2>Sauvegarde</h2>
+<p class="hint" style="margin:0 0 12px">Tes parties ne sont enregistrées que sur ce téléphone. Fais une sauvegarde de temps en temps et range-la dans tes fichiers ou envoie-la-toi par mail. <span id="lastBk"></span></p>
+<div class="ex"><button id="bk" type="button">Sauvegarder</button><button id="rs" type="button">Restaurer</button></div>
+<input type="file" id="rsFile" accept=".json,application/json" hidden>
+</section>
+</div>
+</main>
+<div class="bar" id="bar"><button class="save" id="save" type="button">Enregistrer la partie</button></div>
+<div class="toast" id="toast" role="status"></div>
+<div class="dlg" id="dlg"><div><p>Supprimer cette partie ? Ce n'est pas réversible.</p><div class="btns"><button id="dNo">Annuler</button><button class="del" id="dYes">Supprimer</button></div></div></div>
+<script>
+{
+const TAGS=[["blunder","Gaffe"],["tactic","Tactique ratée"],["calc","Erreur de calcul"],["opening","Ouverture"],["plan","Plan / stratégie"],["endgame","Finale"],["time","Gestion du temps"],["mental","Mental / tilt"],["good","Bon coup",1]];
+const TL=Object.fromEntries(TAGS);
+const RES={win:["Gain","G","var(--win)"],draw:["Nulle","N","var(--draw)"],loss:["Défaite","P","var(--loss)"]};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+let db=null,col=null,games=[],editing=null,st=blank(),delId=null;
+const LS="carnet-parties-v1";
+function blank(){return{result:"",feel:0,date:today(),color:"",comment:"",link:"",moments:[]}}
+function toast(t){const e=$("toast");e.textContent=t;e.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display="none",2200)}
+function press(box,v){for(const b of box.querySelectorAll("button"))b.setAttribute("aria-pressed",String(b.dataset.v==v))}
+function fill(){press($("result"),st.result);press($("feel"),st.feel);$("date").value=st.date;$("color").value=st.color;$("comment").value=st.comment;$("link").value=st.link;drawMoments();$("formTitle").textContent=editing?"Résultat (modification)":"Résultat";$("save").textContent=editing?"Enregistrer les modifications":"Enregistrer la partie"}
+function drawMoments(){
+$("moments").innerHTML=st.moments.map((m,i)=>`<div class="moment" data-i="${i}">
+<div class="mhead"><input inputmode="numeric" placeholder="Coup n°" value="${esc(m.move)}" data-k="move" aria-label="Numéro du coup"><span>Moment ${i+1}</span><button type="button" class="x" data-del="${i}" aria-label="Retirer ce moment">×</button></div>
+<div class="chips">${TAGS.map(([k,l,g])=>`<button type="button" class="${g?"good":""}" data-tag="${k}" aria-pressed="${(m.tags||[]).includes(k)}">${l}</button>`).join("")}</div>
+<textarea data-k="note" placeholder="Que s'est-il passé ? Qu'aurais-tu dû jouer ?">${esc(m.note)}</textarea></div>`).join("");
+}
+$("moments").addEventListener("input",e=>{const k=e.target.dataset.k;if(!k)return;const i=+e.target.closest(".moment").dataset.i;st.moments[i][k]=e.target.value;draft()});
+$("moments").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const i=+b.closest(".moment").dataset.i;
+if(b.dataset.del!=null){st.moments.splice(i,1);drawMoments();draft();return}
+const t=b.dataset.tag;if(!t)return;const m=st.moments[i];m.tags=m.tags||[];const j=m.tags.indexOf(t);j<0?m.tags.push(t):m.tags.splice(j,1);b.setAttribute("aria-pressed",String(j<0));draft()});
+$("addM").addEventListener("click",()=>{st.moments.push({move:"",tags:[],note:""});drawMoments();draft();const all=document.querySelectorAll(".moment input");all[all.length-1]?.focus()});
+$("result").addEventListener("click",e=>{const v=e.target.dataset.v;if(!v)return;st.result=v;press($("result"),v);draft()});
+$("feel").addEventListener("click",e=>{const v=e.target.dataset.v;if(!v)return;st.feel=+v;press($("feel"),v);draft()});
+for(const k of["date","color","comment","link"])$(k).addEventListener("input",e=>{st[k]=e.target.value;draft()});
+function draft(){if(editing)return;try{localStorage.setItem(LS+"-draft",JSON.stringify(st))}catch(e){}}
+let view="new";
+function tab(v){if(v===true)v="list";if(v===false)v="new";view=v;$("tNew").setAttribute("aria-selected",String(v=="new"));$("tList").setAttribute("aria-selected",String(v=="list"));$("tStats").setAttribute("aria-selected",String(v=="stats"));$("form").hidden=v!="new";$("bar").hidden=v!="new";$("list").hidden=v!="list";$("stats").hidden=v!="stats";if(v=="list")drawList();if(v=="stats")drawStats();scrollTo(0,0)}
+$("tNew").addEventListener("click",()=>tab("new"));$("tList").addEventListener("click",()=>tab("list"));$("tStats").addEventListener("click",()=>tab("stats"));
+let per="all";
+$("per").addEventListener("click",e=>{const v=e.target.dataset.p;if(!v)return;per=v;press2();drawStats()});
+function press2(){for(const b of $("per").querySelectorAll("button"))b.setAttribute("aria-pressed",String(b.dataset.p==per))}
+function picked(){let g=sorted();if(per=="10")g=g.slice(0,10);if(per=="30"){const d=new Date();d.setDate(d.getDate()-30);const c=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");g=g.filter(x=>(x.date||"")>=c)}return g}
+function calc(g){const n=g.length,c={win:0,draw:0,loss:0};let fs=0,fn=0;const tags={},notes={};
+for(const x of g){if(c[x.result]!=null)c[x.result]++;if(x.feel){fs+=x.feel;fn++}for(const m of x.moments||[])for(const t of m.tags||[]){tags[t]=(tags[t]||0)+1;(notes[t]=notes[t]||[]).push({...m,date:x.date})}}
+const errs=TAGS.filter(t=>!t[2]).map(([k,l])=>[k,l,tags[k]||0]).filter(t=>t[2]).sort((a,b)=>b[2]-a[2]);
+const nm=g.reduce((s,x)=>s+(x.moments||[]).length,0);
+return{n,c,feel:fn?fs/fn:0,errs,good:tags.good||0,notes,nm,fw:fn?avg(g,"win"):0,fl:avg(g,"loss")}}
+function avg(g,r){const a=g.filter(x=>x.result==r&&x.feel);return a.length?a.reduce((s,x)=>s+x.feel,0)/a.length:0}
+const f1=v=>v?v.toFixed(1).replace(".",","):"–";
+const pct=(a,n)=>n?Math.round(a/n*100):0;
+function drawStats(){const g=picked(),S=calc(g);
+if(!S.n){$("sbody").innerHTML='<p class="empty">Aucune partie sur cette période.</p>';return}
+const top=S.errs[0],max=top?top[2]:1;
+const lead=top?`<section class="lead"><small>Ton erreur la plus fréquente</small><strong>${esc(top[1])}</strong><small>Notée ${top[2]} fois en ${S.n} partie(s)${S.errs[1]?", devant « "+esc(S.errs[1][1])+" » ("+S.errs[1][2]+")":""}</small></section>`
+:`<section class="lead"><small>Pas encore d'erreur classée</small><strong>Ajoute des moments clés</strong><small>Chaque catégorie cochée alimente ce bilan.</small></section>`;
+const kp=`<div class="kpis"><div><b>${S.n}</b><span>partie(s)</span></div><div><b>${pct(S.c.win,S.n)} %</b><span>de gains</span></div><div><b>${f1(S.feel)}</b><span>ressenti moyen</span></div></div>`;
+const wdl=`<section><h2>Résultats</h2><div class="wdl">${[["win","var(--win)"],["draw","var(--draw)"],["loss","var(--loss)"]].map(([k,c])=>`<i style="width:${pct(S.c[k],S.n)}%;background:${c}"></i>`).join("")}</div>
+<p class="hint" style="margin:0">${S.c.win} gain(s) · ${S.c.draw} nulle(s) · ${S.c.loss} défaite(s)${S.fw&&S.fl?" · ressenti "+f1(S.fw)+" quand tu gagnes, "+f1(S.fl)+" quand tu perds":""}</p></section>`;
+const bars=S.errs.length?`<section><h2>Erreurs par catégorie</h2>${S.errs.map(([k,l,v],i)=>`<div class="brow${i==0?" top":""}"><span>${esc(l)}</span><div class="tr"><i style="width:${pct(v,max)}%"></i></div><b>${v}</b></div>`).join("")}
+${S.good?`<p class="hint">Et ${S.good} bon(s) coup(s) noté(s).</p>`:""}</section>`:"";
+const ex=top&&S.notes[top[0]]?`<section><h2>Tes notes sur « ${esc(top[1])} »</h2>${S.notes[top[0]].slice(0,4).map(m=>`<div class="note">${esc(m.note||"(sans note)")}<small>${esc(fmtDate(m.date))}${m.move?" · coup "+esc(m.move):""}</small></div>`).join("")}</section>`:"";
+$("sbody").innerHTML=lead+kp+wdl+bars+ex}
+const PER={all:"toutes les parties",30:"les 30 derniers jours",10:"les 10 dernières parties"};
+function summary(){const g=picked(),S=calc(g);const L=[`Bilan échecs (${PER[per]}) : ${S.n} partie(s), ${S.c.win} gain(s), ${S.c.draw} nulle(s), ${S.c.loss} défaite(s). Ressenti moyen ${f1(S.feel)}/5.`];
+if(S.errs.length){L.push("","Erreurs les plus fréquentes :");for(const[k,l,v]of S.errs)L.push(`- ${l} : ${v}`)}
+L.push("","Moments clés :");for(const x of g)for(const m of x.moments||[])L.push(`- ${x.date}${m.move?" coup "+m.move:""} [${(m.tags||[]).map(t=>TL[t]||t).join(", ")}] ${m.note||""}${x.link?" "+x.link:""}`);
+return L.join("\n")}
+function csvCell(v){v=String(v??"");return /[;"\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}
+function csv(){const H=["Date","Résultat","Couleur","Ressenti","Impression","Lien","Coup","Catégories","Note du moment"];const rows=[H];
+for(const x of picked().reverse()){const base=[x.date,(RES[x.result]||[""])[0],x.color=="white"?"Blancs":x.color=="black"?"Noirs":"",x.feel||"",x.comment,x.link];const ms=(x.moments||[]).length?x.moments:[{}];
+for(const m of ms)rows.push([...base,m.move||"",(m.tags||[]).map(t=>TL[t]||t).join(", "),m.note||""])}
+return"\ufeff"+rows.map(r=>r.map(csvCell).join(";")).join("\r\n")}
+async function give(name,data,type){const f=new File([data],name,{type});
+if(navigator.canShare?.({files:[f]})){try{await navigator.share({files:[f],title:name});return true}catch(e){if(e.name=="AbortError")return false}}
+const a=document.createElement("a");a.href=URL.createObjectURL(f);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);return true}
+$("csv").addEventListener("click",async()=>{if(!games.length){toast("Rien à exporter pour l'instant");return}await give("carnet-echecs-"+today()+".csv",csv(),"text/csv")});
+$("bk").addEventListener("click",async()=>{const ok=await give("carnet-echecs-sauvegarde-"+today()+".json",JSON.stringify({app:"carnet-echecs",v:1,at:Date.now(),games},null,1),"application/json");if(ok){try{localStorage.setItem(LS+"-bk",String(Date.now()))}catch(e){}stat();toast("Sauvegarde créée")}});
+$("rs").addEventListener("click",()=>$("rsFile").click());
+$("rsFile").addEventListener("change",async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
+try{const d=JSON.parse(await f.text());const list=Array.isArray(d)?d:d.games;if(!Array.isArray(list))throw 0;
+let n=0;for(const g of list){if(!g||typeof g!="object"||!g.id||!RES[g.result])continue;const i=games.findIndex(x=>x.id==g.id);if(i<0){games.push(g);n++}else if((g.updatedAt||0)>(games[i].updatedAt||0)){games[i]=g;n++}}
+local();drawStats();$("count").textContent=games.length?"("+games.length+")":"";toast(n?n+" partie(s) restaurée(s)":"Rien de nouveau dans ce fichier")}
+catch(err){toast("Fichier de sauvegarde illisible")}});
+$("copy").addEventListener("click",async()=>{if(!games.length){toast("Rien à copier pour l'instant");return}try{await navigator.clipboard.writeText(summary());toast("Résumé copié")}catch(e){toast("Copie refusée par le navigateur")}});
+
+function sorted(){return games.slice().sort((a,b)=>(b.date||"").localeCompare(a.date||"")||(b.createdAt||0)-(a.createdAt||0))}
+function fmtDate(s){if(!s)return"";const[y,m,d]=s.split("-");return new Date(+y,+m-1,+d).toLocaleDateString("fr-FR",{weekday:"short",day:"numeric",month:"short"})}
+function drawList(){
+$("count").textContent=games.length?"("+games.length+")":"";
+if(!games.length){$("list").innerHTML='<p class="empty">Aucune partie pour l\'instant.<br>Ta première fiche apparaîtra ici.</p>';return}
+$("list").innerHTML=sorted().map(g=>{const r=RES[g.result]||["?","?","var(--mute)"];const tags=[...new Set((g.moments||[]).flatMap(m=>m.tags||[]))];
+const link=/^https:\/\//.test(g.link||"")?`<a href="${esc(g.link)}" target="_blank" rel="noopener">Voir</a>`:"";
+return`<div class="game"><div class="badge" style="background:${r[2]}" aria-label="${r[0]}">${r[1]}</div>
+<div><b>${esc(r[0])}${g.color?" avec les "+(g.color=="white"?"Blancs":"Noirs"):""}</b><small>${esc(fmtDate(g.date))}${g.feel?" · ressenti "+g.feel+"/5":""} · ${(g.moments||[]).length} moment(s) clé(s)</small>
+${g.comment?`<small>${esc(g.comment.slice(0,110))}${g.comment.length>110?"…":""}</small>`:""}
+<div class="tags">${tags.map(t=>`<i>${esc(TL[t]||t)}</i>`).join("")}</div></div>
+<div class="acts">${link}<button data-edit="${esc(g.id)}">Modifier</button><button data-rm="${esc(g.id)}" aria-label="Supprimer">Suppr.</button></div></div>`}).join("");
+}
+$("list").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+if(b.dataset.edit){const g=games.find(x=>x.id==b.dataset.edit);if(!g)return;editing=g.id;st=JSON.parse(JSON.stringify({...blank(),...g}));delete st.id;fill();tab(false)}
+if(b.dataset.rm){delId=b.dataset.rm;$("dlg").style.display="grid";$("dNo").focus()}});
+$("dNo").addEventListener("click",()=>{$("dlg").style.display="none"});
+$("dYes").addEventListener("click",async()=>{$("dlg").style.display="none";const id=delId;try{games=games.filter(g=>g.id!=id);local();drawList();toast("Partie supprimée")}catch(e){toast("Suppression impossible, réessaie")}});
+function local(){try{localStorage.setItem(LS,JSON.stringify(games))}catch(e){toast("Stockage plein ou bloqué")}stat()}
+$("save").addEventListener("click",async()=>{
+if(!st.result){toast("Choisis d'abord le résultat");$("result").scrollIntoView({block:"center"});return}
+if(st.link&&!/^https:\/\//.test(st.link)){toast("Le lien doit commencer par https://");$("link").focus();return}
+const id=editing||("g"+Date.now().toString(36)+Math.random().toString(36).slice(2,6));
+const old=games.find(g=>g.id==id);
+const rec={...st,moments:st.moments.filter(m=>m.move||m.note||(m.tags||[]).length),createdAt:old?.createdAt||Date.now(),updatedAt:Date.now()};
+$("save").disabled=true;
+try{
+games=games.filter(g=>g.id!=id);games.push({...rec,id});local();
+toast(editing?"Modifications enregistrées":"Partie enregistrée");
+editing=null;st=blank();try{localStorage.removeItem(LS+"-draft")}catch(e){}fill();$("count").textContent="("+games.length+")";tab(true)}
+catch(e){toast("Échec de l'enregistrement, réessaie")}
+$("save").disabled=false});
+try{const d=JSON.parse(localStorage.getItem(LS+"-draft")||"null");if(d)st={...blank(),...d}}catch(e){}
+fill();
+try{games=JSON.parse(localStorage.getItem(LS)||"[]")}catch(e){games=[]}
+function stat(){let b="";try{b=localStorage.getItem(LS+"-bk")||""}catch(e){}$("status").textContent="Sur ce téléphone · "+games.length+" partie(s)";$("lastBk").textContent=b?"Dernière sauvegarde : "+new Date(+b).toLocaleDateString("fr-FR")+".":"Aucune sauvegarde pour l'instant."}
+stat();$("count").textContent=games.length?"("+games.length+")":"";
+navigator.storage?.persist?.().catch(()=>{});
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+}
+</script>
+</body>
+</html>
